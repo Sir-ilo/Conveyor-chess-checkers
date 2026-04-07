@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "Team": {
+      "title": "Team",
+      "description": "Uma dupla participante na liga.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nome da dupla" },
+        "player1": { "type": "string", "description": "Nome do primeiro jogador" },
+        "player2": { "type": "string", "description": "Nome do segundo jogador" },
+        "photoUrl": { "type": "string", "description": "URL da foto da equipa" },
+        "points": { "type": "number", "description": "Pontos totais na liga" },
+        "position": { "type": "number", "description": "Posição atual no ranking" },
+        "category": { "type": "string", "description": "Categoria (M1, M2, M3, M4, M5)" },
+        "matchesPlayed": { "type": "number" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "streak": { "type": "number", "description": "Vitórias consecutivas" },
+        "revengeTrumps": { "type": "number", "description": "Trunfos de desforra" },
+        "shieldTrumps": { "type": "number", "description": "Trunfos de escudo" },
+        "leapOfFaithTrumps": { "type": "number", "description": "Trunfos de salto de fé" },
+        "monthlyMatches": { "type": "number", "description": "Jogos realizados no mês atual" },
+        "isBlocked": { "type": "boolean", "description": "Se a equipa está num jogo ativo" },
+        "hasPriority": { "type": "boolean", "description": "Se a equipa tem prioridade para desafiar" },
+        "lastMatchDate": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "UID do utilizador que criou a equipa" }
+      },
+      "required": ["name", "player1", "player2", "points", "position", "category"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Um desafio lançado por uma equipa a outra.",
+      "type": "object",
+      "properties": {
+        "challengerId": { "type": "string" },
+        "defenderId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "played", "expired", "pending_validation"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "scheduledDate": { "type": "string", "format": "date-time" },
+        "trunfoUsed": { "type": "string", "description": "ID do trunfo usado (desforra, escudo, salto_fe)" },
+        "isRevenge": { "type": "boolean" },
+        "pendingResult": {
+          "type": "object",
+          "properties": {
+            "score": { "type": "string" },
+            "winnerId": { "type": "string" },
+            "enteredBy": { "type": "string" },
+            "enteredAt": { "type": "string", "format": "date-time" }
+          }
+        },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengerId", "defenderId", "status", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Resultado de um jogo realizado.",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string" },
+        "team1Id": { "type": "string" },
+        "team2Id": { "type": "string" },
+        "score": { "type": "string", "description": "Ex: 6-4, 7-5" },
+        "winnerId": { "type": "string" },
+        "playedAt": { "type": "string", "format": "date-time" },
+        "pointsTeam1": { "type": "number" },
+        "pointsTeam2": { "type": "number" }
+      },
+      "required": ["team1Id", "team2Id", "score", "winnerId", "playedAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Perfil de utilizador.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "player"] },
+        "teamId": { "type": "string", "description": "ID da equipa a que pertence" }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/teams/{teamId}": { "schema": "Team", "description": "Coleção de equipas" },
+    "/challenges/{challengeId}": { "schema": "Challenge", "description": "Coleção de desafios" },
+    "/matches/{matchId}": { "schema": "Match", "description": "Coleção de resultados" },
+    "/users/{userId}": { "schema": "User", "description": "Coleção de utilizadores" }
+  }
+}

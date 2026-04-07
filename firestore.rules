@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: email (string), displayName (string), role (string: admin|player), teamId (string)
+    //
+    // Collection: teams
+    // Fields: name, player1, player2, points, position, category, createdBy
+    //
+    // Collection: challenges
+    // Fields: challengerId, defenderId, status (pending|accepted|rejected|played), createdAt
+    //
+    // Collection: matches
+    // Fields: team1Id, team2Id, score, winnerId, playedAt
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((request.auth.token.email == "cirilomcaraujo@gmail.com" && request.auth.token.email_verified == true) ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    function isTeamMember(teamId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.teamId == teamId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return hasRequiredFields(['email', 'role']) &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['admin', 'player'] &&
+             (!('teamId' in data) || data.teamId is string);
+    }
+
+    function isValidTeam(data) {
+      return hasRequiredFields(['name', 'player1', 'player2', 'points', 'position', 'category']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.player1 is string && data.player1.size() > 0 && data.player1.size() < 100 &&
+             data.player2 is string && data.player2.size() > 0 && data.player2.size() < 100 &&
+             data.points is number &&
+             data.position is number &&
+             data.category in ['M1', 'M2', 'M3', 'M4', 'M5'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && hasRequiredFields(['email', 'role']);
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin());
+    }
+
+    match /teams/{teamId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTeam(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAuthenticated() && (isAdmin() || request.resource.data.createdBy == request.auth.uid || isTeamMember(teamId)) && isValidTeam(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /challenges/{challengeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && hasRequiredFields(['challengerId', 'defenderId', 'status']) && 
+                    request.resource.data.status == 'pending' &&
+                    isTeamMember(request.resource.data.challengerId);
+      allow update: if isAuthenticated() && (isAdmin() || 
+                    isTeamMember(resource.data.challengerId) || 
+                    isTeamMember(resource.data.defenderId));
+      allow delete: if isAdmin();
+    }
+
+    match /matches/{matchId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || hasRequiredFields(['team1Id', 'team2Id', 'winnerId']));
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
